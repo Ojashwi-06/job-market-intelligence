@@ -9,3 +9,4 @@ data/rejected/
 logs/
 .vscode/
 data/quality/
+.venv_backup/

@@ -124,3 +124,84 @@ The issue was resolved by implementing a custom Parquet reader that bypasses Pan
 - Geographic eligibility indicators are preliminary and do not guarantee applicant eligibility.
 - Historical trend analysis requires additional ingestion batches.
 - Data quality checks establish structural validity rather than independently verified factual accuracy.
+
+## PostgreSQL Storage and Incremental Loading
+
+The pipeline loads validated and transformed job listings into a normalized PostgreSQL database consisting of six relational tables:
+
+- `companies` — unique company information.
+- `jobs` — processed job listings and associated metadata.
+- `skills` — distinct technical skills.
+- `job_skills` — many-to-many relationships between jobs and skills.
+- `ingestion_batches` — ingestion metadata and data quality statistics.
+- `job_batches` — historical job membership across ingestion batches.
+
+### Database Features
+
+- Parameterized SQL queries using Psycopg 3.
+- Batch insertion using `executemany()`.
+- Incremental loading using PostgreSQL UPSERT operations.
+- Idempotent batch processing.
+- Stable SHA-256 job identifiers.
+- First-seen and last-seen timestamp tracking.
+- Transaction-based loading with automatic rollback.
+- Primary key, foreign key, unique and check constraints.
+- B-tree, composite, partial and GIN indexes.
+
+### Pipeline Execution
+
+```bash
+python -m src.ingestion.fetch_jobs
+python -m src.transformation.transform_jobs
+python -m src.database.incremental_load
+```
+
+### Current Dataset Statistics
+
+| Metric | Value |
+|---|---:|
+| Ingestion batches | 2 |
+| Raw records collected | 200 |
+| Accepted records | 200 |
+| Rejected records | 0 |
+| Duplicate records removed | 11 |
+| Unique job listings | 189 |
+| Unique companies | 157 |
+| Unique technical skills | 57 |
+| Job-skill relationships | 304 |
+| Job-batch relationships | 189 |
+| Total database rows | 898 |
+| Schema acceptance rate | 100% |
+
+### Database Configuration
+
+Database credentials are managed through environment variables. Copy `.env.example` to `.env` and configure the local PostgreSQL credentials.
+
+Initialize the database tables using `sql/schema.sql` and create the analytical indexes using `sql/indexes.sql`.
+
+### Testing
+
+Run the standard test suite:
+
+```bash
+python -m pytest tests/ -v
+```
+
+To enable PostgreSQL integration tests in PowerShell:
+
+```powershell
+$env:RUN_DB_TESTS = "1"
+python -m pytest tests/ -v
+```
+
+Integration tests require a configured, populated development database.
+
+### Current Limitations
+
+- Data is currently collected from a single remote-job API.
+- Skill extraction is based on predefined regular expression patterns.
+- Salary values are normalized by pay period but not converted across currencies.
+- Geographic eligibility is inferred from API location restrictions.
+- Batch membership is preserved, but complete historical versions of job attributes are not stored.
+- Previously unseen out-of-order batches are rejected.
+- Index performance has not yet been benchmarked on a large dataset.
