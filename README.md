@@ -205,3 +205,46 @@ Integration tests require a configured, populated development database.
 - Batch membership is preserved, but complete historical versions of job attributes are not stored.
 - Previously unseen out-of-order batches are rejected.
 - Index performance has not yet been benchmarked on a large dataset.
+
+
+## Gold Layer — SQL Analytics
+
+The analytical layer uses PostgreSQL views and materialized views to provide reusable datasets for reporting and visualization.
+
+### Features
+
+- Exploratory job market analysis
+- Technical skill demand and co-occurrence analysis
+- Company-level hiring intelligence
+- Currency-specific salary statistics and percentile analysis
+- IQR-based salary outlier detection
+- Window functions and rolling publication trends
+- Pipeline monitoring and batch reconciliation
+- Seven analytical views and two materialized views
+- Concurrent materialized view refreshes
+- Automated analytical integrity tests
+
+### Current Dataset
+
+| Metric | Value |
+|---|---:|
+| Ingestion batches | 2 |
+| Raw records | 200 |
+| Duplicate records removed | 11 |
+| Unique jobs | 189 |
+| Companies | 157 |
+| Distinct detected skills | 57 |
+| Job-skill relationships | 304 |
+| India-eligible jobs | 16 |
+| Salary disclosure rate | 47.09% |
+
+### Refresh and Validation
+
+```bash
+python -m src.database.refresh_analytics
+python -m pytest tests/test_analytics.py -v
+```
+
+### Limitations
+
+The dataset represents a limited sample of remote job listings. Skill extraction and geographic eligibility use rule-based heuristics. Salary statistics are grouped by currency and should not be interpreted as comprehensive market estimates. Publication trends reflect collected listings rather than complete market activity.
