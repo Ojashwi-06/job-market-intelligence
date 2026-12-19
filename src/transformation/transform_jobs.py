@@ -3,9 +3,10 @@ import logging
 import time
 import pandas as pd
 
-from src.config import LOG_DIR
+from src.config import LOG_DIR, QUALITY_REPORT_DIR
 
 from src.validation.validate_jobs import (
+    load_batch,
     load_latest_batch,
     validate_records,
     save_rejected_records
@@ -57,15 +58,33 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def run_transformation():
+def run_transformation(batch_id=None):
 
     start_time = time.perf_counter()
 
     logger.info("Starting transformation pipeline")
 
-    # Step 1: Load raw batch
+   # Step 1: Load raw batch
 
-    batch_id, records = load_latest_batch()
+    if batch_id is None:
+
+      batch_id, records = load_latest_batch()
+
+    else:
+
+      batch_id, records = load_batch(
+        batch_id,
+        require_manifest=True
+      )
+
+    # Invalidate any previous report before reprocessing
+
+    quality_path = (
+      QUALITY_REPORT_DIR /
+      f"{batch_id}_quality.json"
+    )
+
+    quality_path.unlink(missing_ok=True)
 
     logger.info("Batch: %s", batch_id)
     logger.info("Raw records: %d", len(records))
@@ -144,7 +163,6 @@ def run_transformation():
         duplicates_removed=duplicates_removed
     )
 
-    report_path = save_quality_report(report)
 
     logger.info(
         "Quality status: %s",
@@ -152,6 +170,8 @@ def run_transformation():
     )
 
     if report["overall_status"] == "FAIL":
+
+        save_quality_report(report)
 
         raise RuntimeError(
             "Critical data quality checks failed."
@@ -202,6 +222,9 @@ def run_transformation():
             "Duplicate IDs in exported data."
         )
 
+    # Publish quality report after export verification
+
+    report_path = save_quality_report(report)
     elapsed = time.perf_counter() - start_time
 
     logger.info("Export verification passed")

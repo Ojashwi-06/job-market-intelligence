@@ -1,4 +1,3 @@
-
 import json
 import time
 import logging
@@ -104,6 +103,7 @@ def run_pipeline():
     )
 
     total_jobs = 0
+    pages_saved = 0
     seen_guids = set()
 
     logger.info("Starting ingestion batch: %s", batch_id)
@@ -130,6 +130,7 @@ def run_pipeline():
 
                 save_raw_data(data, batch_id, page)
 
+                pages_saved += 1
                 total_jobs += len(jobs)
 
                 for job in jobs:
@@ -149,9 +150,21 @@ def run_pipeline():
                 if page < MAX_PAGES:
                     time.sleep(REQUEST_DELAY)
 
+        if total_jobs == 0:
+            raise ValueError("Ingestion produced an empty batch.")
+
+        save_batch_manifest(
+            batch_id=batch_id,
+            total_jobs=total_jobs,
+            unique_jobs=len(seen_guids),
+            pages_saved=pages_saved
+        )
+
         logger.info("Ingestion completed successfully.")
         logger.info("Total records: %d", total_jobs)
         logger.info("Unique job identifiers: %d", len(seen_guids))
+
+        return f"jobs_{batch_id}"
 
     except (requests.RequestException, ValueError, OSError):
         logger.exception("Ingestion pipeline failed.")
@@ -159,3 +172,23 @@ def run_pipeline():
 
 if __name__ == "__main__":
     run_pipeline()
+
+def save_batch_manifest(batch_id, total_jobs, unique_jobs, pages_saved):
+    manifest = {
+        "batch_id": f"jobs_{batch_id}",
+        "status": "COMPLETE",
+        "total_records": total_jobs,
+        "unique_guids": unique_jobs,
+        "pages_saved": pages_saved,
+        "completed_at": datetime.now(timezone.utc).isoformat()
+    }
+
+    file_path = RAW_DATA_DIR / f"jobs_{batch_id}_manifest.json"
+    temp_path = file_path.with_suffix(".tmp")
+
+    with open(temp_path, "w", encoding="utf-8") as file:
+        json.dump(manifest, file, indent=2)
+
+    temp_path.replace(file_path)
+
+    logger.info("Batch manifest saved: %s", file_path.name)

@@ -4,6 +4,7 @@ import time
 from src.database.connection import get_connection
 
 from src.database.prepare_data import (
+    load_processed_batch,
     load_latest_processed_batch,
     parse_batch_timestamp,
     prepare_records,
@@ -34,15 +35,25 @@ from src.database.queries import (
 
 logger = logging.getLogger(__name__)
 
-def run_incremental_load():
+def run_incremental_load(batch_id = None):
 
     start_time = time.perf_counter()
 
     logger.info("Starting incremental load")
 
-    batch_id, df, report = (
+    if batch_id is None:
+
+       batch_id, df, report = (
         load_latest_processed_batch()
-    )
+       )
+
+    else:
+
+       batch_id, df, report = (
+        load_processed_batch(batch_id)
+       )
+
+    logger.info("Loading batch: %s", batch_id)
 
     records = prepare_records(df)
 
@@ -92,7 +103,7 @@ def run_incremental_load():
                     "Skipping duplicate batch safely."
                 )
 
-                return
+                return batch_id
 
             # 2. Prevent out-of-order loading.
             cursor.execute(
@@ -278,6 +289,7 @@ def run_incremental_load():
         "Execution time: %.3f seconds",
         time.perf_counter() - start_time,
     )
+    return batch_id
 
 if __name__ == "__main__":
     run_incremental_load()
