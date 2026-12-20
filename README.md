@@ -248,3 +248,39 @@ python -m pytest tests/test_analytics.py -v
 ### Limitations
 
 The dataset represents a limited sample of remote job listings. Skill extraction and geographic eligibility use rule-based heuristics. Salary statistics are grouped by currency and should not be interpreted as comprehensive market estimates. Publication trends reflect collected listings rather than complete market activity.
+
+## Workflow Orchestration — Apache Airflow
+
+The ETL pipeline is orchestrated using Apache Airflow 3.1.0 in a Docker-based environment.
+
+### Automated Workflow
+
+1. Extract job listings from the Himalayas API.
+2. Validate, clean, deduplicate and enrich raw records.
+3. Verify processed datasets against data quality requirements.
+4. Incrementally load records into PostgreSQL.
+5. Refresh analytical materialized views.
+6. Perform final database and analytics reconciliation.
+
+### Reliability Features
+
+- Daily execution at 9:30 AM IST.
+- Batch-specific execution using XCom.
+- Raw batch completion manifests.
+- Data quality gates.
+- Task-level retries and execution timeouts.
+- Transactional database loading.
+- Duplicate batch prevention.
+- Protection against overlapping DAG runs.
+- Centralized task logging and monitoring.
+- Custom Docker image with project dependencies.
+
+### Verified Results
+
+- 289 unique job listings stored in PostgreSQL.
+- 100 processed records in the latest scheduled batch.
+- All six Airflow tasks executed successfully.
+- Latest batch passed data quality checks.
+- Manual and scheduled DAG execution verified.
+
+The pipeline currently operates in a local Docker environment with PostgreSQL running on the host machine.

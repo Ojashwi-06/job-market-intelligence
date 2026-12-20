@@ -26,7 +26,10 @@ MIN_SKILL_COVERAGE = 30.0
 
 # PostgreSQL configuration
 
-DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_HOST = os.getenv(
+    "PROJECT_DB_HOST",
+    os.getenv("DB_HOST", "localhost")
+)
 DB_PORT = int(os.getenv("DB_PORT", "5432"))
 
 DB_NAME = os.getenv(
