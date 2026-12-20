@@ -1,336 +1,644 @@
+
 # Job Market Intelligence Pipeline
 
-An automated data engineering pipeline for collecting, processing, and analysing global remote job market data.
+An end-to-end data engineering project that automates the collection, transformation, storage and analysis of global remote job listings.
 
-## Project Overview
+The pipeline converts raw API responses into structured, analytics-ready datasets using Python, PostgreSQL and Apache Airflow. An interactive Streamlit dashboard provides insights into technical skill demand, salary distributions, company hiring activity and pipeline performance.
 
-The project aims to build an end-to-end ETL pipeline that transforms raw job listings into structured, analytics-ready datasets for understanding hiring trends, salary distributions, geographic eligibility, and technical skill demand.
-
-## Current Features
-
-- REST API-based data ingestion using the Himalayas Jobs API
-- Automated offset-based pagination
-- Configurable ingestion parameters
-- HTTP retry mechanism with exponential backoff
-- Structured execution logging
-- Timestamp-based batch identification
-- Atomic raw JSON file storage
-- Basic response validation
-- Unique job identifier tracking
-
-## Technology Stack
-
-Python, REST APIs, Requests, Git
-
-## Run the Ingestion Pipeline
-
-Install dependencies:
-
-`pip install -r requirements.txt`
-
-Execute the pipeline:
-
-`python -m src.ingestion.fetch_jobs`
-
-## Development Status
-
-The data ingestion layer is implemented. Data transformation, validation, PostgreSQL integration, orchestration, and analytics are planned for subsequent development stages.
-## Initial Ingestion Results
-
-The initial paginated ingestion batch successfully retrieved 100 job records across five API requests in approximately 10.29 seconds.
+## Project Highlights
 
 | Metric | Result |
 |---|---:|
-| Total records | 100 |
-| Unique job identifiers | 93 |
-| Duplicate records | 7 |
-| Missing identifiers | 0 |
-| Duplication rate | 7% |
-| Identifier completeness | 100% |
+| Automated tests passed | 167 |
+| Unique job listings collected* | 289 |
+| Companies identified* | 246 |
+| Relational database tables | 6 |
+| SQL analytical views | 7 |
+| Materialized views | 2 |
+| Skill extraction patterns | 77 |
+| Airflow DAG tasks | 6 |
+| Interactive dashboard pages | 6 |
 
-Duplicate records are intentionally preserved in the raw data layer to maintain traceability. Deduplication and data quality validation will be performed during the transformation stage.
+*Dataset statistics represent the development snapshot on December 20, 2026. These values change with subsequent pipeline executions.
 
+## Dashboard Preview
 
-## Data Transformation and Quality Management — Silver Layer
+### Market Overview
 
-The transformation pipeline converts raw job listings into validated, structured and analytics-ready datasets.
+![Market Overview](docs/screenshots/market_overview.png)
 
-### Transformation Features
+### Technical Skill Demand
 
-- Strict schema validation using Pydantic.
-- Rejected record isolation with validation error details.
-- HTML removal and text normalization using BeautifulSoup.
-- Salary annualization across different payment periods.
-- UTC timestamp conversion and standardized column naming.
-- GUID-based deduplication using record completeness and publication date.
-- Deterministic SHA-256 job identifiers.
-- Geographic eligibility indicators.
-- Rule-based technical skill extraction using regular expressions.
-- Automated data quality checks with critical and warning thresholds.
-- CSV and compressed Parquet storage.
-- Export verification and structured execution logging.
+![Skill Demand](docs/screenshots/skill-demand.png)
 
-### Pipeline Execution
+### Pipeline Monitoring
 
-```bash
-python -m src.transformation.transform_jobs
+![Pipeline Health](docs/screenshots/pipeline-health.png)
+
+Additional dashboard previews:
+
+- [Regional Skill Comparison](docs/screenshots/skill-demand-2.png)
+- [Salary Analytics](docs/screenshots/salary-analytics.png)
+- [Company Intelligence](docs/screenshots/company-intelligence.png)
+- [Job Explorer](docs/screenshots/job-explorer.png)
+- [Data Quality Monitoring](docs/screenshots/pipeline-quality.png)
+
+## System Architecture
+
+```mermaid
+flowchart TD
+
+    A["Himalayas Jobs API"]
+
+    subgraph ETL["Apache Airflow - Docker Compose"]
+
+        B["Extract Jobs"]
+        C[("Bronze - Raw JSON")]
+        D["Validate, Clean and Enrich"]
+        E[("Silver - Parquet and CSV")]
+        F{"Data Quality Gate"}
+        G["Incremental Load"]
+        H["Refresh Analytical Views"]
+        I["Validate Pipeline"]
+        X["Block Loading and Log Failure"]
+
+        B --> C --> D --> E --> F
+        F -->|Approved| G
+        F -->|Failed| X
+        H --> I
+
+    end
+
+    A --> B
+
+    G --> J[("PostgreSQL Warehouse")]
+    J --> H
+    H --> K[("Gold - Analytical Views")]
+    K --> L["Streamlit and Plotly Dashboard"]
+
+    classDef source fill:#E8F0F8,stroke:#7196BA,color:#243447
+    classDef bronze fill:#F7E9D9,stroke:#C79B6B,color:#493725
+    classDef silver fill:#EEE8F6,stroke:#B2A0CC,color:#40344F
+    classDef gold fill:#E1F0E9,stroke:#82B5A5,color:#284A3E
+    classDef failure fill:#F8E3E3,stroke:#D68E8E,color:#633333
+    classDef process fill:#F5F6F8,stroke:#A2A9B3,color:#293241
+
+    class A,J source
+    class C bronze
+    class E silver
+    class K,L gold
+    class X failure
+    class B,D,F,G,H,I process
 ```
 
-### Data Quality Results
+- [Detailed System Architecture](docs/architecture.md)
+- [Database Schema and ER Diagram](docs/database_schema.md)
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python 3.11 | Pipeline development and data processing |
+| Requests | REST API ingestion |
+| Pandas and NumPy | Data cleaning and transformation |
+| Pydantic | Schema validation |
+| BeautifulSoup | HTML cleaning |
+| Apache Parquet and PyArrow | Compressed columnar storage |
+| PostgreSQL 17 | Relational storage and SQL analytics |
+| Psycopg 3 | PostgreSQL integration |
+| Apache Airflow 3.1 | Workflow orchestration |
+| Docker and Docker Compose | Airflow execution environment |
+| Streamlit | Interactive analytics dashboard |
+| Plotly | Data visualization |
+| Pytest | Automated testing |
+| Git | Version control |
+
+## Data Pipeline
+
+### 1. Data Ingestion — Bronze Layer
+
+Job listings are collected from the Himalayas Jobs API using configurable offset-based pagination.
+
+The ingestion layer implements:
+
+- HTTP retries with exponential backoff.
+- Request timeouts and rate control.
+- Timestamp-based batch identification.
+- Atomic JSON file storage.
+- Raw response preservation.
+- Batch completion manifests.
+- Structured execution logging.
+
+Raw records are preserved before transformation to maintain traceability.
+
+### 2. Data Transformation — Silver Layer
+
+Raw API responses are converted into structured datasets through a modular transformation pipeline.
+
+Processing includes:
+
+- Schema validation using Pydantic.
+- Isolation of rejected records with validation errors.
+- HTML removal and text normalization.
+- Standardized UTC timestamps.
+- Salary annualization across different payment periods.
+- GUID-based deduplication.
+- Deterministic SHA-256 job identifiers.
+- Geographic eligibility indicators.
+- Rule-based extraction of 77 technical skills.
+- CSV and compressed Parquet exports.
+
+The deduplication process prioritizes record completeness and publication date when selecting records with matching identifiers.
+
+### 3. Data Quality Management
+
+Each processed batch is evaluated against automated quality checks before database loading.
+
+| Quality Check | Requirement |
+|---|---|
+| Dataset completeness | Non-empty dataset |
+| Schema acceptance | At least 95% |
+| GUID uniqueness | 100% |
+| Job ID uniqueness | 100% |
+| Essential field completeness | 100% |
+| Salary consistency | Minimum salary does not exceed maximum |
+| Skill count consistency | Extracted skills match recorded counts |
+| Record reconciliation | Raw, accepted, rejected and processed counts reconcile |
+| Salary disclosure | Warning below 30% |
+| Skill extraction coverage | Warning below 30% |
+
+Each batch receives one of three quality statuses:
+
+- `PASS`
+- `PASS_WITH_WARNINGS`
+- `FAIL`
+
+Failed batches are blocked from database loading. Quality reports and rejected records are retained for inspection.
+
+### 4. PostgreSQL Storage
+
+Processed records are loaded into a relational PostgreSQL warehouse using parameterized SQL queries and transactional UPSERT operations.
+
+The database consists of six tables:
+
+| Table | Responsibility |
+|---|---|
+| `companies` | Unique company information |
+| `jobs` | Processed job listings |
+| `skills` | Distinct technical skills |
+| `job_skills` | Job-to-skill relationships |
+| `ingestion_batches` | Batch metadata and quality statistics |
+| `job_batches` | Job membership across ingestion batches |
+
+Database features include:
+
+- Primary key, foreign key, unique and check constraints.
+- Incremental loading and duplicate prevention.
+- Idempotent batch processing.
+- First-seen and last-seen timestamps.
+- Transaction rollback on failure.
+- B-tree, composite, partial and GIN indexes.
+- Advisory locking to protect concurrent loading.
+
+Previously processed batches are skipped to prevent repeated loading.
+
+### 5. SQL Analytics — Gold Layer
+
+The analytical layer provides reusable SQL datasets for dashboard queries and market analysis.
+
+#### Analytical Views
+
+| View | Purpose |
+|---|---|
+| `vw_market_overview` | Overall market statistics |
+| `vw_skill_demand` | Technical skill demand |
+| `vw_salary_statistics` | Currency-specific salary analysis |
+| `vw_company_intelligence` | Company-level hiring insights |
+| `vw_daily_trends` | Job publication trends |
+| `vw_pipeline_monitoring` | Batch and quality monitoring |
+| `vw_job_explorer` | Enriched job listing exploration |
+
+#### Materialized Views
+
+| View | Purpose |
+|---|---|
+| `mv_skill_combinations` | Frequently occurring skill combinations |
+| `mv_data_engineering_skills` | Skills associated with data engineering roles |
+
+The SQL layer uses joins, common table expressions, window functions, percentile calculations, conditional aggregation and concurrent materialized view refreshes.
+
+## Workflow Orchestration
+
+The pipeline is orchestrated using Apache Airflow 3.1 in a Docker Compose environment.
+
+```mermaid
+flowchart LR
+    A["Extract"] --> B["Transform"]
+    B --> C["Quality Gate"]
+    C --> D["Load PostgreSQL"]
+    D --> E["Refresh Analytics"]
+    E --> F["Validate"]
+```
+
+The DAG is scheduled to run daily at 04:00 UTC (09:30 AM IST).
+
+Each task receives the corresponding batch identifier through Airflow XCom, ensuring consistency across the pipeline.
+
+Reliability features include:
+
+- Batch-specific task execution.
+- Task-level retries where configured.
+- Execution timeouts.
+- Protection against overlapping DAG runs.
+- Quality-based loading restrictions.
+- Centralized task logs.
+- Final database and analytics reconciliation.
+
+Both manual and scheduled DAG executions have been verified successfully.
+
+## Interactive Analytics Dashboard
+
+The dashboard connects directly to PostgreSQL analytical views and provides six interactive pages.
+
+| Page | Features |
+|---|---|
+| Market Overview | Publication trends, employment distribution, regional eligibility and top skills |
+| Skill Demand | Skill rankings, regional comparisons, skill combinations and data engineering skills |
+| Salary Analytics | Salary distributions, quartiles, employment comparisons and salary transparency |
+| Company Intelligence | Company rankings, hiring activity, skill diversity and company profiles |
+| Job Explorer | Keyword search, multi-skill filters, location filters, salary filters and application links |
+| Pipeline Health | Batch history, quality checks, duplicate rates and record reconciliation |
+
+The dashboard uses a modular architecture with separate database access, visualization components and analytical pages.
+
+Database query results are cached for five minutes to reduce repeated database requests.
+
+## Development Results
+
+The following results were recorded during project development.
+
+### Dataset Snapshot
+
+| Metric | Value |
+|---|---:|
+| Unique job listings | 289 |
+| Unique companies | 246 |
+| India-eligible listings | 38 |
+| Worldwide listings | 11 |
+| Salary disclosure rate | 43.6% |
+| Skill extraction coverage | 45.7% |
+
+These statistics represent the collected sample, not the complete global employment market.
+
+### Initial Batch Processing
 
 | Metric | Result |
 |---|---:|
 | Raw records | 100 |
-| Validated records | 100 |
+| Accepted records | 100 |
 | Rejected records | 0 |
-| Duplicates removed | 7 |
+| Duplicate records removed | 7 |
 | Unique processed records | 93 |
 | Processed columns | 30 |
-| Distinct skills detected | 51 |
-| Skill extraction coverage | 44.09% |
-| Salary disclosure rate | 45.16% |
 | Essential field completeness | 100% |
 | Quality checks passed | 10/10 |
 
-Results are based on the initial ingestion batch and may vary across subsequent executions.
-
 ### Storage Benchmark
 
-| Format | File size |
+| Storage Format | Initial Batch Size |
 |---|---:|
 | CSV | 559.88 KB |
-| Parquet (Snappy compression) | 316.04 KB |
+| Parquet with Snappy compression | 316.04 KB |
 
-Parquet reduced storage requirements by approximately 43.55% compared with CSV for the initial dataset.
+Parquet reduced storage requirements by approximately 43.55% compared with CSV for the initial processed batch.
 
-### Testing
+## Testing and Reliability
 
-```bash
-python -m pytest tests/ -v
+The project contains 167 automated test cases, all of which passed during final development testing.
+
+Test coverage includes:
+
+- API response validation and mocked ingestion.
+- Pagination and batch completion manifests.
+- Raw batch integrity and reconciliation.
+- Pydantic schema validation.
+- Data cleaning and salary normalization.
+- Deduplication and geographic enrichment.
+- Technical skill extraction.
+- Data quality thresholds.
+- CSV and Parquet storage.
+- Processed batch validation.
+- PostgreSQL-compatible type conversion.
+- Database constraints and relational integrity.
+- UPSERT behavior and transaction rollback.
+- SQL analytical integrity.
+
+Tests use temporary files and mocked HTTP requests where appropriate. Database integration tests require a configured development database.
+
+## Project Structure
+
+```text
+job-market-intelligence/
+|
+|-- airflow/
+|   |-- dags/
+|   |   `-- job_market_pipeline.py
+|   |-- Dockerfile
+|   |-- docker-compose.yaml
+|   `-- requirements.txt
+|
+|-- dashboard/
+|   |-- components/
+|   |-- views/
+|   |-- app.py
+|   `-- database.py
+|
+|-- docs/
+|   |-- screenshots/
+|   |-- architecture.md
+|   `-- database_schema.md
+|
+|-- sql/
+|   |-- analytics/
+|   |-- schema.sql
+|   `-- indexes.sql
+|
+|-- src/
+|   |-- ingestion/
+|   |-- validation/
+|   |-- transformation/
+|   |-- quality/
+|   |-- database/
+|   `-- config.py
+|
+|-- tests/
+|-- .streamlit/
+|-- .env.example
+|-- .gitignore
+|-- check_dashboard.py
+|-- pytest.ini
+|-- requirements.txt
+|-- requirements-dev.txt
+`-- README.md
 ```
 
-The project currently contains 34 passing automated tests covering schema validation, skill extraction, data cleaning, salary normalization, deduplication, geographic enrichment and Parquet round-trip compatibility.
+Runtime directories for raw data, processed datasets, rejected records, quality reports and execution logs are generated locally and excluded from version control.
 
-### Technical Challenges
+## Getting Started
 
-A Pandas–PyArrow compatibility issue was encountered when reconstructing nested Arrow list data types during Parquet deserialization.
+### Prerequisites
 
-The issue was resolved by implementing a custom Parquet reader that bypasses Pandas-specific metadata reconstruction while preserving nested list values. A regression test was added to prevent recurrence.
+- Python 3.11
+- PostgreSQL 17
+- Docker Desktop with Docker Compose
+- Git
 
-### Current Limitations
+The following setup instructions use Windows PowerShell.
 
-- Skill extraction detects technology mentions rather than verified job requirements.
-- Salary values are annualized but not converted into a common currency.
-- Geographic eligibility indicators are preliminary and do not guarantee applicant eligibility.
-- Historical trend analysis requires additional ingestion batches.
-- Data quality checks establish structural validity rather than independently verified factual accuracy.
+### 1. Clone the Repository
 
-## PostgreSQL Storage and Incremental Loading
+```powershell
+git clone https://github.com/Ojashwi-06/job-market-intelligence.git
+cd job-market-intelligence
+```
 
-The pipeline loads validated and transformed job listings into a normalized PostgreSQL database consisting of six relational tables:
+### 2. Set Up the Python Environment
 
-- `companies` — unique company information.
-- `jobs` — processed job listings and associated metadata.
-- `skills` — distinct technical skills.
-- `job_skills` — many-to-many relationships between jobs and skills.
-- `ingestion_batches` — ingestion metadata and data quality statistics.
-- `job_batches` — historical job membership across ingestion batches.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-### Database Features
+### 3. Configure Environment Variables
 
-- Parameterized SQL queries using Psycopg 3.
-- Batch insertion using `executemany()`.
-- Incremental loading using PostgreSQL UPSERT operations.
-- Idempotent batch processing.
-- Stable SHA-256 job identifiers.
-- First-seen and last-seen timestamp tracking.
-- Transaction-based loading with automatic rollback.
-- Primary key, foreign key, unique and check constraints.
-- B-tree, composite, partial and GIN indexes.
+```powershell
+Copy-Item .env.example .env
+```
 
-### Pipeline Execution
+Update the `.env` file with your PostgreSQL credentials.
 
-```bash
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=job_market_intelligence
+DB_USER=job_pipeline_user
+DB_PASSWORD=your_password_here
+```
+
+Do not commit the `.env` file to version control.
+
+### 4. Initialize PostgreSQL
+
+Create a PostgreSQL login role named `job_pipeline_user` with a secure password and a database named `job_market_intelligence`.
+
+Using an administrator account, assign the database and schema permissions required by the pipeline.
+
+Execute the following SQL files against the project database:
+
+```text
+sql/schema.sql
+sql/indexes.sql
+sql/analytics/06_analytical_views.sql
+sql/analytics/07_materialized_views.sql
+sql/analytics/08_analytics_permissions.sql
+```
+
+The SQL scripts can be executed using pgAdmin or the PostgreSQL command-line client.
+
+Verify the database connection:
+
+```powershell
+python -m src.database.check_connection
+```
+
+### 5. Run the Pipeline Manually
+
+From the project root:
+
+```powershell
 python -m src.ingestion.fetch_jobs
 python -m src.transformation.transform_jobs
 python -m src.database.incremental_load
+python -m src.database.refresh_analytics
 ```
 
-### Current Dataset Statistics
+Run these commands sequentially without concurrent ingestion processes when using the manual latest-batch workflow.
 
-| Metric | Value |
-|---|---:|
-| Ingestion batches | 2 |
-| Raw records collected | 200 |
-| Accepted records | 200 |
-| Rejected records | 0 |
-| Duplicate records removed | 11 |
-| Unique job listings | 189 |
-| Unique companies | 157 |
-| Unique technical skills | 57 |
-| Job-skill relationships | 304 |
-| Job-batch relationships | 189 |
-| Total database rows | 898 |
-| Schema acceptance rate | 100% |
+The pipeline generates raw JSON files, processed datasets, quality reports and PostgreSQL records.
 
-### Database Configuration
+### 6. Start Apache Airflow
 
-Database credentials are managed through environment variables. Copy `.env.example` to `.env` and configure the local PostgreSQL credentials.
+Ensure Docker Desktop and the host PostgreSQL database are running.
 
-Initialize the database tables using `sql/schema.sql` and create the analytical indexes using `sql/indexes.sql`.
+Configure PostgreSQL to permit connections from the local Docker environment.
 
-### Testing
+The project uses `host.docker.internal` to connect to PostgreSQL from Airflow containers.
+
+```powershell
+cd airflow
+```
+
+Create an Airflow-specific environment file:
+
+```powershell
+"AIRFLOW_UID=50000" | Set-Content .env
+```
+
+Build the custom Airflow image:
+
+```powershell
+docker compose build
+```
+
+Initialize the Airflow environment:
+
+```powershell
+docker compose up airflow-init
+```
+
+Start the services:
+
+```powershell
+docker compose up -d
+```
+
+Open the Airflow interface:
+
+```text
+http://localhost:8080
+```
+
+Enable the `job_market_intelligence` DAG and trigger a manual run or wait for the scheduled execution.
+
+Return to the project root:
+
+```powershell
+cd ..
+```
+
+### 7. Launch the Dashboard
+
+```powershell
+python -m streamlit run dashboard/app.py
+```
+
+Open:
+
+```text
+http://localhost:8501
+```
+
+The dashboard requires an initialized PostgreSQL database containing processed job records and analytical views.
+
+## Running Tests
+
+Install development dependencies:
+
+```powershell
+pip install -r requirements-dev.txt
+```
 
 Run the standard test suite:
 
-```bash
+```powershell
 python -m pytest tests/ -v
 ```
 
-To enable PostgreSQL integration tests in PowerShell:
+The analytical integrity tests require access to the configured PostgreSQL database.
+
+To enable the additional database integration tests:
 
 ```powershell
 $env:RUN_DB_TESTS = "1"
 python -m pytest tests/ -v
 ```
 
-Integration tests require a configured, populated development database.
+Generate a coverage report:
 
-### Current Limitations
+```powershell
+python -m pytest tests/ --cov=src --cov-report=term-missing --cov-report=html
+```
 
-- Data is currently collected from a single remote-job API.
-- Skill extraction is based on predefined regular expression patterns.
-- Salary values are normalized by pay period but not converted across currencies.
-- Geographic eligibility is inferred from API location restrictions.
+Open the HTML report:
+
+```powershell
+Start-Process htmlcov/index.html
+```
+
+Disable the integration test flag after testing:
+
+```powershell
+Remove-Item Env:RUN_DB_TESTS
+```
+
+Use a populated development database and avoid running integration tests while the ingestion pipeline is actively loading records.
+
+## Technical Challenges and Solutions
+
+### Nested Parquet Data Types
+
+A Pandas-PyArrow compatibility issue occurred when reconstructing nested list data types from Parquet files.
+
+The issue was resolved by implementing a custom Parquet reader that bypasses Pandas-specific metadata reconstruction and restores nested columns as Python lists.
+
+Regression tests verify Parquet round-trip compatibility.
+
+### Duplicate Records and Incremental Loading
+
+API responses may contain repeated listings across pages and ingestion batches.
+
+The pipeline addresses this using GUID-based deduplication, deterministic job identifiers, database uniqueness constraints and transactional UPSERT operations.
+
+Batch membership is stored separately from job attributes to preserve observation history without duplicating job records.
+
+### Batch Consistency in Airflow
+
+Selecting the latest available dataset independently in each Airflow task could cause inconsistent processing.
+
+The pipeline passes an explicit batch identifier between tasks and validates completion manifests, quality reports and processed record counts before loading.
+
+### Database Connectivity from Docker
+
+Airflow runs inside Docker while the project database runs on the host machine.
+
+A project-specific database host environment variable is used to establish connectivity without interfering with Airflow's internal service configuration.
+
+## Current Limitations
+
+- Data is collected from a single remote-job API.
+- Skill extraction is rule-based and detects technology mentions rather than confirmed job requirements.
+- Geographic eligibility is inferred from location restrictions and does not guarantee applicant eligibility.
+- Salaries are annualized but not converted across currencies.
+- Publication trends represent collected listings rather than complete market activity.
 - Batch membership is preserved, but complete historical versions of job attributes are not stored.
-- Previously unseen out-of-order batches are rejected.
-- Index performance has not yet been benchmarked on a large dataset.
+- Pipeline health metrics reflect registered database batches; live task failures and retries are monitored through Airflow.
+- PostgreSQL and Streamlit currently run on the host machine, while Airflow runs inside Docker.
+- Large-scale performance and index benchmarks have not yet been conducted.
 
+## Future Improvements
 
-## Gold Layer — SQL Analytics
+- Integrate additional job data sources.
+- Implement historical tracking of changes to job attributes.
+- Introduce object storage for raw and processed datasets.
+- Improve skill extraction using natural language processing.
+- Add CI-based automated testing.
+- Introduce a dedicated read-only dashboard database role.
+- Containerize the complete application stack.
+- Benchmark pipeline performance on larger datasets.
 
-The analytical layer uses PostgreSQL views and materialized views to provide reusable datasets for reporting and visualization.
+## Data Source
 
-### Features
+Job listings are collected from the [Himalayas Jobs API](https://himalayas.app/jobs/api).
 
-- Exploratory job market analysis
-- Technical skill demand and co-occurrence analysis
-- Company-level hiring intelligence
-- Currency-specific salary statistics and percentile analysis
-- IQR-based salary outlier detection
-- Window functions and rolling publication trends
-- Pipeline monitoring and batch reconciliation
-- Seven analytical views and two materialized views
-- Concurrent materialized view refreshes
-- Automated analytical integrity tests
+The project is intended for educational purposes and data engineering portfolio development.
 
-### Current Dataset
+## Author
 
-| Metric | Value |
-|---|---:|
-| Ingestion batches | 2 |
-| Raw records | 200 |
-| Duplicate records removed | 11 |
-| Unique jobs | 189 |
-| Companies | 157 |
-| Distinct detected skills | 57 |
-| Job-skill relationships | 304 |
-| India-eligible jobs | 16 |
-| Salary disclosure rate | 47.09% |
+**Ojashwi Tomar**
 
-### Refresh and Validation
+B.Tech, Computer Science and Engineering  
+National Institute of Technology Delhi
 
-```bash
-python -m src.database.refresh_analytics
-python -m pytest tests/test_analytics.py -v
-```
-
-### Limitations
-
-The dataset represents a limited sample of remote job listings. Skill extraction and geographic eligibility use rule-based heuristics. Salary statistics are grouped by currency and should not be interpreted as comprehensive market estimates. Publication trends reflect collected listings rather than complete market activity.
-
-## Workflow Orchestration — Apache Airflow
-
-The ETL pipeline is orchestrated using Apache Airflow 3.1.0 in a Docker-based environment.
-
-### Automated Workflow
-
-1. Extract job listings from the Himalayas API.
-2. Validate, clean, deduplicate and enrich raw records.
-3. Verify processed datasets against data quality requirements.
-4. Incrementally load records into PostgreSQL.
-5. Refresh analytical materialized views.
-6. Perform final database and analytics reconciliation.
-
-### Reliability Features
-
-- Daily execution at 9:30 AM IST.
-- Batch-specific execution using XCom.
-- Raw batch completion manifests.
-- Data quality gates.
-- Task-level retries and execution timeouts.
-- Transactional database loading.
-- Duplicate batch prevention.
-- Protection against overlapping DAG runs.
-- Centralized task logging and monitoring.
-- Custom Docker image with project dependencies.
-
-### Verified Results
-
-- 289 unique job listings stored in PostgreSQL.
-- 100 processed records in the latest scheduled batch.
-- All six Airflow tasks executed successfully.
-- Latest batch passed data quality checks.
-- Manual and scheduled DAG execution verified.
-
-The pipeline currently operates in a local Docker environment with PostgreSQL running on the host machine.
-
-## Interactive Analytics Dashboard
-
-The project includes a six-page Streamlit dashboard connected to PostgreSQL analytical and materialized views. It provides interactive visualizations, job exploration and pipeline monitoring.
-
-| Page | Features |
-|---|---|
-| Market Overview | Job publication trends, employment distribution, regional eligibility and skill demand |
-| Skill Demand | Technical skill rankings, regional comparisons, skill combinations and data engineering skills |
-| Salary Analytics | Currency-specific salary distributions, quartiles, correlation analysis and salary transparency |
-| Company Intelligence | Company rankings, skill diversity, hiring activity and individual company profiles |
-| Job Explorer | Keyword search, multi-skill filtering, location and salary filters, application links and CSV exports |
-| Pipeline Health | Batch monitoring, record reconciliation, data quality checks and processing trends |
-
-### Dashboard Architecture
-
-The dashboard uses a modular Python structure that separates database access, visualization components and individual analytical pages.
-
-- Streamlit for the interactive interface
-- Plotly for interactive visualizations
-- Pandas for data manipulation and filtering
-- PostgreSQL views for analytical queries
-- Five-minute query caching to reduce repeated database requests
-
-### Running the Dashboard
-
-Ensure PostgreSQL is running and the database credentials are configured in the project environment file.
-
-```bash
-pip install -r requirements.txt
-python -m streamlit run dashboard/app.py
-```
-
-Open `http://localhost:8501` in your browser.
-
-### Dashboard Preview
-
-![Market Overview](docs/screenshots/market_overview.png)
-
-![Skill Demand](docs/screenshots/skill-demand.png)
-
-![Pipeline Health](docs/screenshots/pipeline-quality.png)
-
-### Analytical Limitations
-
-- Results represent collected job listings rather than the entire employment market.
-- Technical skills and location eligibility are identified using rule-based methods.
-- Salaries are annualized without currency conversion.
-- Cumulative processed records may include jobs observed in multiple batches.
-- Pipeline monitoring reflects registered database batches. Live execution failures and retries are available through Apache Airflow.
+[GitHub](https://github.com/Ojashwi-06)
