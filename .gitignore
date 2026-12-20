@@ -1,16 +1,40 @@
+# Python environments
 .venv/
+.venv_backup/
+venv/
+
+# Python cache and testing
 __pycache__/
-*.pyc
-.env
+*.py[cod]
 .pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Generated data
 data/raw/
 data/processed/
 data/rejected/
-logs/
-.vscode/
 data/quality/
-.venv_backup/
+
+# Logs
+logs/
+*.log
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
 # Airflow local files
 airflow/.env
 airflow/logs/
 airflow/config/
+
+# Streamlit secrets
+.streamlit/secrets.toml
