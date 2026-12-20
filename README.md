@@ -284,3 +284,53 @@ The ETL pipeline is orchestrated using Apache Airflow 3.1.0 in a Docker-based en
 - Manual and scheduled DAG execution verified.
 
 The pipeline currently operates in a local Docker environment with PostgreSQL running on the host machine.
+
+## Interactive Analytics Dashboard
+
+The project includes a six-page Streamlit dashboard connected to PostgreSQL analytical and materialized views. It provides interactive visualizations, job exploration and pipeline monitoring.
+
+| Page | Features |
+|---|---|
+| Market Overview | Job publication trends, employment distribution, regional eligibility and skill demand |
+| Skill Demand | Technical skill rankings, regional comparisons, skill combinations and data engineering skills |
+| Salary Analytics | Currency-specific salary distributions, quartiles, correlation analysis and salary transparency |
+| Company Intelligence | Company rankings, skill diversity, hiring activity and individual company profiles |
+| Job Explorer | Keyword search, multi-skill filtering, location and salary filters, application links and CSV exports |
+| Pipeline Health | Batch monitoring, record reconciliation, data quality checks and processing trends |
+
+### Dashboard Architecture
+
+The dashboard uses a modular Python structure that separates database access, visualization components and individual analytical pages.
+
+- Streamlit for the interactive interface
+- Plotly for interactive visualizations
+- Pandas for data manipulation and filtering
+- PostgreSQL views for analytical queries
+- Five-minute query caching to reduce repeated database requests
+
+### Running the Dashboard
+
+Ensure PostgreSQL is running and the database credentials are configured in the project environment file.
+
+```bash
+pip install -r requirements.txt
+python -m streamlit run dashboard/app.py
+```
+
+Open `http://localhost:8501` in your browser.
+
+### Dashboard Preview
+
+![Market Overview](docs/screenshots/market_overview.png)
+
+![Skill Demand](docs/screenshots/skill-demand.png)
+
+![Pipeline Health](docs/screenshots/pipeline-quality.png)
+
+### Analytical Limitations
+
+- Results represent collected job listings rather than the entire employment market.
+- Technical skills and location eligibility are identified using rule-based methods.
+- Salaries are annualized without currency conversion.
+- Cumulative processed records may include jobs observed in multiple batches.
+- Pipeline monitoring reflects registered database batches. Live execution failures and retries are available through Apache Airflow.
