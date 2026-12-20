@@ -170,8 +170,6 @@ def run_pipeline():
         logger.exception("Ingestion pipeline failed.")
         raise
 
-if __name__ == "__main__":
-    run_pipeline()
 
 def save_batch_manifest(batch_id, total_jobs, unique_jobs, pages_saved):
     manifest = {
@@ -192,3 +190,6 @@ def save_batch_manifest(batch_id, total_jobs, unique_jobs, pages_saved):
     temp_path.replace(file_path)
 
     logger.info("Batch manifest saved: %s", file_path.name)
+
+if __name__ == "__main__":
+    run_pipeline()
